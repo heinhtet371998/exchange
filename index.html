@@ -18,6 +18,8 @@
     const App = () => {
         const [rateData, setRateData] = React.useState(null);
         const [loading, setLoading] = React.useState(true);
+        const [direction, setDirection] = React.useState('MMK_TO_THB'); // 'MMK_TO_THB' or 'THB_TO_MMK'
+        const [amount, setAmount] = React.useState('');
 
         const fetchRates = async () => {
             setLoading(true);
@@ -36,6 +38,27 @@
             fetchRates();
         }, []);
 
+        const kyatToBahtRate = rateData && rateData.sell
+            ? Number(((100000 / rateData.sell) + 1).toFixed(2))
+            : 0;
+        const bahtToKyatRate = rateData && rateData.buy
+            ? Number(((100000 / rateData.buy) - 1).toFixed(2))
+            : 0;
+
+        const numericAmount = Math.max(0, parseFloat(amount) || 0);
+        const convertedAmount = direction === 'MMK_TO_THB'
+            ? (kyatToBahtRate > 0 ? numericAmount / kyatToBahtRate : 0)
+            : numericAmount * bahtToKyatRate;
+
+        // Truncate to 2 decimal places without rounding up (e.g. 63.19914 -> 63.19)
+        const truncatedTHB = Math.floor(convertedAmount * 100 + 1e-9) / 100;
+        const truncatedMMK = Math.floor(convertedAmount + 1e-9);
+
+        const handleSwap = (newDirection) => {
+            setDirection(newDirection);
+            setAmount('');
+        };
+
         return (
             <div className="min-h-screen flex items-center justify-center p-4">
                 <div className="bg-gray-800 p-8 rounded-xl shadow-lg w-full max-w-sm border border-gray-700">
@@ -45,18 +68,78 @@
                         <div className="text-center text-gray-400">Loading rates...</div>
                     ) : rateData ? (
                         <div className="space-y-6">
-                            <div className="flex justify-between items-center bg-gray-700 p-4 rounded-lg border border-yellow-500/30">
-                                <span className="text-gray-400">Kyat to Baht</span>
-                                <span className="text-xl font-bold text-green-500">
-                                    {((100000/rateData.sell)+1).toFixed(2)}
-                                </span>
+                            {/* Live Rates */}
+                            <div className="space-y-3">
+                                <div className="flex justify-between items-center bg-gray-700 p-4 rounded-lg border border-yellow-500/30">
+                                    <span className="text-gray-400">Kyat to Baht</span>
+                                    <span className="text-xl font-bold text-green-500">
+                                        {kyatToBahtRate.toFixed(2)}
+                                    </span>
+                                </div>
+                                <div className="flex justify-between items-center bg-gray-700 p-4 rounded-lg border border-yellow-500/30">
+                                    <span className="text-gray-400">Baht to Kyat</span>
+                                    <span className="text-xl font-bold text-red-500">
+                                        {bahtToKyatRate.toFixed(2)}
+                                    </span>
+                                </div>
                             </div>
-                            <div className="flex justify-between items-center bg-gray-700 p-4 rounded-lg border border-yellow-500/30">
-                                <span className="text-gray-400">Baht to Kyat</span>
-                                <span className="text-xl font-bold text-red-500">
-                                      {((100000/rateData.buy)-1).toFixed(2)}
-                                </span>
+
+                            {/* Exchange Calculator */}
+                            <div className="bg-gray-700/60 p-4 rounded-lg border border-gray-600 space-y-4">
+                                <h2 className="text-sm font-semibold text-yellow-500 uppercase tracking-wider text-center">
+                                    Exchange Calculator
+                                </h2>
+
+                                {/* Direction Toggle */}
+                                <div className="grid grid-cols-2 gap-2 bg-gray-800 p-1 rounded-lg">
+                                    <button
+                                        onClick={() => handleSwap('MMK_TO_THB')}
+                                        className={`py-2 text-xs font-semibold rounded-md transition ${
+                                            direction === 'MMK_TO_THB'
+                                                ? 'bg-green-600 text-white'
+                                                : 'text-gray-400 hover:text-white'
+                                        }`}
+                                    >
+                                        Kyat → Baht
+                                    </button>
+                                    <button
+                                        onClick={() => handleSwap('THB_TO_MMK')}
+                                        className={`py-2 text-xs font-semibold rounded-md transition ${
+                                            direction === 'THB_TO_MMK'
+                                                ? 'bg-red-600 text-white'
+                                                : 'text-gray-400 hover:text-white'
+                                        }`}
+                                    >
+                                        Baht → Kyat
+                                    </button>
+                                </div>
+
+                                {/* Amount Input */}
+                                <div>
+                                    <label className="block text-xs text-gray-400 mb-1">
+                                        {direction === 'MMK_TO_THB' ? 'Enter Amount (MMK)' : 'Enter Amount (THB)'}
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        value={amount}
+                                        onChange={(e) => setAmount(e.target.value)}
+                                        placeholder={direction === 'MMK_TO_THB' ? 'e.g. 100000' : 'e.g. 1000'}
+                                        className="w-full bg-gray-800 text-white px-3 py-2 rounded-lg border border-gray-600 focus:outline-none focus:border-yellow-500"
+                                    />
+                                </div>
+
+                                {/* Converted Result */}
+                                <div className="bg-gray-800 p-3 rounded-lg border border-yellow-500/30 flex justify-between items-center">
+                                    <span className="text-xs text-gray-400">You Get</span>
+                                    <span className="text-lg font-bold text-yellow-400">
+                                        {direction === 'MMK_TO_THB'
+                                            ? `${truncatedTHB.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} THB`
+                                            : `${truncatedMMK.toLocaleString('en-US')} MMK`}
+                                    </span>
+                                </div>
                             </div>
+
                             <div className="text-xs text-gray-500 text-center mt-4">
                                 Last Updated: {rateData.date} at {rateData.time}
                             </div>
